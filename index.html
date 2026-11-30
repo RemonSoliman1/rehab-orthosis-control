@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rehab Orthosis Control</title>
+
+<!-- PWA Manifest & Theme -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#00ff00">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+
+<!-- iOS Home Screen Web App Tags -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RehabHand">
+<link rel="apple-touch-icon" href="/icon-192.png">
+
+<style>
+body{
+  background-color:#000;
+  background-image:
+    linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.75)),
+    url("background.jpg");
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+  background-attachment:fixed;
+  color:#0f0;
+  font-family:monospace;
+  text-align:center;
+  margin:0;
+  padding:12px;
+}
+
+video, canvas{
+  display:block;
+  width:100%;
+  max-width:1000px;
+  height:auto;
+}
+
+button, input{
+  padding:8px 14px;
+  margin:4px;
+  font-weight:bold;
+  font-family:monospace;
+}
+
+input{
+  background:#111;
+  color:#0f0;
+  border:1px solid #0f0;
+  width:220px;
+  max-width:85vw;
+}
+
+#connectBtn{background:#444;color:white}
+#connectBtn.connected{background:green}
+#installBtn{
+  background:#004400;
+  color:#0f0;
+  border:1px solid #0f0;
+  cursor:pointer;
+  display:none;
+}
+#installBanner{
+  display:none;
+  position:fixed;
+  bottom:16px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:9999;
+  background:#0b190b;
+  border:2px solid #0f0;
+  border-radius:10px;
+  padding:12px 16px;
+  max-width:420px;
+  width:90vw;
+  box-shadow:0 0 20px rgba(0,255,0,0.25);
+}
+#installBanner p{margin:0 0 10px 0;font-size:13px;color:#cfc}
+
+#gesture{font-size:18px;font-weight:bold}
+#status{font-size:15px;margin-top:6px}
+#installHint{font-size:12px;color:#aaa;margin:4px 0;display:none}
+
+.angle-green{color:#00ff00}
+.angle-blue{color:#00aaff}
+.angle-yellow{color:#ffcc00}
+.angle-orange{color:#ff6600}
+
+.row{
+  display:flex;
+  justify-content:center;
+  gap:16px;
+  margin:8px 0;
+  flex-wrap:wrap;
+}
+.box{
+  min-width:200px;
+  background:rgba(0,0,0,0.5);
+  padding:6px 12px;
+  border:1px solid #333;
+  border-radius:6px;
+}
+.badge{
+  display:inline-block;
+  padding:2px 6px;
+  margin:0 3px;
+  border-radius:4px;
+  background:#222;
+  color:#888;
+}
+.badge.active{
+  background:#cc0000;
+  color:#fff;
+}
+.stage{
+  position:relative;
+  display:inline-block;
+  width:100%;
+  max-width:1000px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Rehab Orthosis Control</h2>
+
+<div class="row">
+  <input type="text" id="piIp" value="192.168.1.50" placeholder="Pi IP or wss:// tunnel URL">
+  <button id="connectBtn" onclick="connectWS()">Connect Pi</button>
+  <button onclick="disconnectWS()">Disconnect</button>
+  <button id="installBtn" onclick="installPWA()">Install App</button>
+</div>
+<div id="installHint"></div>
+
+<div id="installBanner">
+  <p id="installBannerText">Install <b>RehabHand</b> as a standalone app on this device?</p>
+  <button id="bannerInstallBtn" onclick="installPWA()" style="background:#00aa00;color:#000;border:none;cursor:pointer;">Install Now</button>
+  <button onclick="dismissInstallBanner()" style="background:#222;color:#aaa;border:1px solid #444;cursor:pointer;">Not Now</button>
+</div>
+
+<!-- Hands + Gesture side by side -->
+<div class="row">
+  <div class="box">
+    <h3 id="detect">Hands: Not Detected</h3>
+  </div>
+  <div class="box">
+    <h3 id="gesture">Gesture: —</h3>
+  </div>
+</div>
+
+<h4 id="status">Waiting for Raspberry Pi connection…</h4>
+
+<!-- CV Angles + Hardware Sensor Feedback -->
+<div class="row">
+  <div class="box angle-green" id="humanAngles">Master CV: —</div>
+  <div class="box angle-blue" id="robotAngles">Orthosis CV: —</div>
+  <div class="box angle-yellow" id="flexAngles">Flex (T, I): —</div>
+  <div class="box angle-orange" id="touchStates">
+    Palm Touch:
+    <span id="t0" class="badge">I</span>
+    <span id="t1" class="badge">M</span>
+    <span id="t2" class="badge">R</span>
+    <span id="t3" class="badge">P</span>
+  </div>
+</div>
+
+<div class="row">
+  <button onclick="train('CUSTOM_1')">Train Custom 1</button>
+  <button onclick="train('CUSTOM_2')">Train Custom 2</button>
+  <button onclick="downloadCSV()">Download Control Data</button>
+</div>
+
+<div class="stage">
+  <video id="video" autoplay muted playsinline style="transform:scaleX(-1)"></video>
+  <canvas id="canvas" style="position:absolute;top:0;left:0"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<script>
+/* ================= DOM REFERENCES ================= */
+const piIpInput     = document.getElementById("piIp");
+const connectBtn    = document.getElementById("connectBtn");
+const installBtn    = document.getElementById("installBtn");
+const installHint   = document.getElementById("installHint");
+const detectEl      = document.getElementById("detect");
+const gestureEl     = document.getElementById("gesture");
+const statusEl      = document.getElementById("status");
+const humanAnglesEl = document.getElementById("humanAngles");
+const robotAnglesEl = document.getElementById("robotAngles");
+const flexAnglesEl  = document.getElementById("flexAngles");
+
+/* ================= CONFIG ================= */
+const ALPHA = 0.25;
+const HOLD_TIME = 800;
+const ACCEPT_ERR = 12;
+const SEND_INTERVAL_MS = 50; // 20 Hz rate limit to prevent I2C queue lag on Pi
+
+/* ================= STATE ================= */
+let ws = null;
+let lastSendTime = 0;
+let smoothHuman = [0,0,0,0,0];
+let smoothRobot = [0,0,0,0,0];
+let hwFlex = [0, 0];          // [Thumb, Index] from ADS1115
+let hwTouch = [0, 0, 0, 0];   // [Index, Middle, Ring, Pinky] palm switches
+let initialized = false;
+let commandWrist = null;
+let lastCommand = null;
+let vw = 0, vh = 0;
+
+/* Training */
+let trained = {}, customHold = {};
+
+/* ===== DATA LOGGING ===== */
+let logData = [];
+let logStartTime = null;
+
+/* Restore last Pi IP / tunnel URL */
+const savedAddr = localStorage.getItem("rehab_pi_addr");
+if (savedAddr) piIpInput.value = savedAddr;
+
+/* ================= WEBSOCKET (RASPBERRY PI) ================= */
+function buildWsUrl(raw){
+  const addr = raw.trim();
+  if(!addr) return null;
+  if(addr.startsWith("ws://") || addr.startsWith("wss://")) return addr;
+  // Bare IPv4 address (optionally with :port) -> local ws://
+  if(/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(addr) || addr.startsWith("localhost") || addr.endsWith(".local")){
+    return addr.includes(":") ? `ws://${addr}` : `ws://${addr}:8765`;
+  }
+  // Hostname (e.g. Cloudflare Tunnel / ngrok) -> wss:// on HTTPS, ws:// otherwise
+  return window.location.protocol === "https:" ? `wss://${addr}` : `ws://${addr}:8765`;
+}
+
+function connectWS(){
+  if(ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  const rawAddr = piIpInput.value.trim();
+  const url = buildWsUrl(rawAddr);
+  if(!url){
+    statusEl.innerText = "Enter Raspberry Pi IP or wss:// tunnel URL";
+    return;
+  }
+  localStorage.setItem("rehab_pi_addr", rawAddr);
+
+  try{
+    ws = new WebSocket(url);
+  } catch (err) {
+    statusEl.innerText = window.location.protocol === "https:" && url.startsWith("ws://")
+      ? "Blocked by HTTPS Mixed Content — use a wss:// tunnel or allow insecure content in browser settings"
+      : "Invalid WebSocket URL: " + err.message;
+    return;
+  }
+
+  statusEl.innerText = `Connecting to ${url}…`;
+
+  ws.onopen = () => {
+    connectBtn.classList.add("connected");
+    connectBtn.innerText = "Connected";
+    statusEl.innerText = "Connected to Raspberry Pi";
+  };
+
+  ws.onclose = () => {
+    connectBtn.classList.remove("connected");
+    connectBtn.innerText = "Connect Pi";
+    statusEl.innerText = "Disconnected from Raspberry Pi";
+  };
+
+  ws.onerror = () => {
+    statusEl.innerText = window.location.protocol === "https:" && url.startsWith("ws://")
+      ? "Connection blocked/failed — HTTPS requires wss:// tunnel (or Chrome Insecure Content: Allow)"
+      : "WebSocket error — check Pi IP and rehab_server.py";
+  };
+
+  ws.onmessage = (event) => {
+    try{
+      const msg = JSON.parse(event.data);
+      if(msg.type === "telemetry" && Array.isArray(msg.flex) && Array.isArray(msg.touch)){
+        hwFlex = msg.flex;   // [thumb_deg, index_deg]
+        hwTouch = msg.touch; // [idx, mid, ring, pinky] (0 or 1)
+
+        flexAnglesEl.innerText = `Flex (T, I): ${hwFlex[0]}°, ${hwFlex[1]}°`;
+        for(let i = 0; i < 4; i++){
+          const el = document.getElementById("t" + i);
+          if(hwTouch[i]) el.classList.add("active");
+          else el.classList.remove("active");
+        }
+      }
+    } catch (_) {}
+  };
+}
+
+function disconnectWS(){
+  if(ws) ws.close();
+}
+
+function send(payloadObj, force = false){
+  if(!ws || ws.readyState !== WebSocket.OPEN) return;
+  const now = performance.now();
+  if(!force && (now - lastSendTime < SEND_INTERVAL_MS)) return;
+  lastSendTime = now;
+  ws.send(JSON.stringify(payloadObj));
+}
+
+/* ================= UI & TRAINING ================= */
+function setGesture(name){
+  gestureEl.innerText = "Gesture: " + name;
+}
+
+function train(name){
+  trained[name] = [...smoothHuman];
+  alert("Gesture trained: " + name);
+}
+
+function match(cur, tpl){
+  let e = 0;
+  for(let i = 0; i < 5; i++) e += Math.abs(cur[i] - tpl[i]);
+  return e < 70;
+}
+
+/* ================= MEDIAPIPE ================= */
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const hands = new Hands({
+  locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+});
+
+hands.setOptions({
+  maxNumHands: 2,
+  modelComplexity: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7,
+  selfieMode: true
+});
+
+const BONES = [
+ [0,1],[1,2],[2,3],[3,4],
+ [0,5],[5,6],[6,7],[7,8],
+ [0,9],[9,10],[10,11],[11,12],
+ [0,13],[13,14],[14,15],[15,16],
+ [0,17],[17,18],[18,19],[19,20]
+];
+
+function drawHand(lm, color){
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  BONES.forEach(([a,b]) => {
+    ctx.beginPath();
+    ctx.moveTo(lm[a].x * vw, lm[a].y * vh);
+    ctx.lineTo(lm[b].x * vw, lm[b].y * vh);
+    ctx.stroke();
+  });
+  lm.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x * vw, p.y * vh, 5, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+}
+
+function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function ang(a, b, c){
+  let ab = {x: a.x - b.x, y: a.y - b.y};
+  let cb = {x: c.x - b.x, y: c.y - b.y};
+  const denom = Math.hypot(ab.x, ab.y) * Math.hypot(cb.x, cb.y);
+  if(denom === 0) return 180;
+  const cos = Math.min(1, Math.max(-1, (ab.x * cb.x + ab.y * cb.y) / denom));
+  return Math.acos(cos) * 180 / Math.PI;
+}
+
+function getAngles(lm){
+  return [
+    ang(lm[1], lm[2], lm[4]),
+    ang(lm[5], lm[6], lm[8]),
+    ang(lm[9], lm[10], lm[12]),
+    ang(lm[13], lm[14], lm[16]),
+    ang(lm[17], lm[18], lm[20])
+  ].map(a => Math.min(Math.max((180 - a) * 1.5, 0), 180));
+}
+
+function poseError(a, b){
+  let worst = 0, wi = 0, sum = 0;
+  for(let i = 0; i < 5; i++){
+    const d = Math.abs(a[i] - b[i]);
+    sum += d;
+    if(d > worst){ worst = d; wi = i; }
+  }
+  return {mean: sum / 5, finger: wi + 1};
+}
+
+/* ================= DATA LOGGING ================= */
+function recordData(){
+  if(!logStartTime) logStartTime = performance.now();
+  logData.push({
+    time: (performance.now() - logStartTime) / 1000,
+    theta_ref: smoothHuman[1],   // Master CV index angle
+    theta_cv: smoothRobot[1],    // Orthosis CV index angle
+    theta_flex: hwFlex[1],       // Hardware ADS1115 index flex angle
+    touch_idx: hwTouch[0]        // Index palm touch sensor state
+  });
+}
+
+function downloadCSV(){
+  if(logData.length === 0){
+    alert("No data to download!");
+    return;
+  }
+  let csv = "time,theta_ref,theta_cv,theta_flex,touch_idx\n";
+  logData.forEach(d => {
+    csv += `${d.time.toFixed(3)},${d.theta_ref.toFixed(2)},${d.theta_cv.toFixed(2)},${d.theta_flex.toFixed(2)},${d.touch_idx}\n`;
+  });
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "rehab_control_data.csv";
+  a.click();
+}
+
+/* ================= RESULTS (DOMINANT & SLAVE HAND LOGIC) ================= */
+hands.onResults(res => {
+  vw = video.videoWidth; vh = video.videoHeight;
+  if(!vw || !vh) return;
+  canvas.width = vw; canvas.height = vh;
+  ctx.clearRect(0, 0, vw, vh);
+
+  const h = res.multiHandLandmarks;
+  if(!h || h.length === 0){
+    detectEl.innerText = "Hands: Not Detected";
+    commandWrist = null;
+    return;
+  }
+
+  detectEl.innerText = "Hands: Detected";
+
+  let human = null, robot = null;
+  if(commandWrist === null){
+    commandWrist = {x: h[0][0].x, y: h[0][0].y};
+    human = h[0];
+  } else {
+    let bi = 0, bd = Infinity;
+    for(let i = 0; i < h.length; i++){
+      const d = dist(h[i][0], commandWrist);
+      if(d < bd){ bd = d; bi = i; }
+    }
+    human = h[bi];
+    robot = h.length === 2 ? h[bi === 0 ? 1 : 0] : null;
+  }
+
+  if(human) drawHand(human, "#00ff00");
+  if(robot) drawHand(robot, "#00aaff");
+
+  if(human){
+    const raw = getAngles(human);
+    if(!initialized){ smoothHuman = [...raw]; initialized = true; }
+    for(let i = 0; i < 5; i++)
+      smoothHuman[i] = ALPHA * raw[i] + (1 - ALPHA) * smoothHuman[i];
+    humanAnglesEl.innerText = "Master CV: " + smoothHuman.map(v => v.toFixed(0)).join(",");
+  }
+
+  if(robot){
+    const raw = getAngles(robot);
+    for(let i = 0; i < 5; i++)
+      smoothRobot[i] = ALPHA * raw[i] + (1 - ALPHA) * smoothRobot[i];
+    robotAnglesEl.innerText = "Orthosis CV: " + smoothRobot.map(v => v.toFixed(0)).join(",");
+    recordData();
+  }
+
+  const now = Date.now();
+
+  const isPeace =
+    smoothHuman[0] > 60 &&
+    smoothHuman[1] < 30 &&
+    smoothHuman[2] < 30 &&
+    smoothHuman[3] > 140 &&
+    smoothHuman[4] > 140;
+
+  if(isPeace){
+    if(!customHold.CAL) customHold.CAL = now;
+    if(now - customHold.CAL > HOLD_TIME){
+      setGesture("CALIBRATION");
+      statusEl.innerText = "Calibration sequence running";
+      send({type: "cmd", cmd: "CAL_SEQ"}, true);
+      customHold.CAL = null;
+      return;
+    }
+  } else {
+    customHold.CAL = null;
+  }
+
+  for(const k in trained){
+    if(match(smoothHuman, trained[k])){
+      setGesture(k);
+      statusEl.innerText = "Executing " + k;
+      send({type: "cmd", cmd: k, angles: trained[k].map(Math.round)});
+      return;
+    }
+  }
+
+  if(smoothHuman[0]>60 && smoothHuman[1]>140 && smoothHuman[2]>140 && smoothHuman[3]>140 && smoothHuman[4]>140){
+    setGesture("FIST");
+    statusEl.innerText = "Fist detected";
+    send({type: "cmd", cmd: "FIST"});
+    return;
+  }
+
+  if(smoothHuman[0]<30 && smoothHuman[1]<30 && smoothHuman[2]<30 && smoothHuman[3]<30 && smoothHuman[4]<30){
+    setGesture("OPEN");
+    statusEl.innerText = "Hand open";
+    send({type: "cmd", cmd: "OPEN"});
+    return;
+  }
+
+  setGesture("LIVE");
+  send({
+    type: "live",
+    angles: smoothHuman.map(v => Math.round(v)),
+    cv_orthosis: robot ? smoothRobot.map(v => Math.round(v)) : null
+  });
+
+  if(robot && lastCommand){
+    const pe = poseError(lastCommand, smoothRobot);
+    statusEl.innerText = pe.mean > ACCEPT_ERR
+      ? "Adjusting finger " + pe.finger
+      : "Orthosis matched pose";
+  }
+
+  lastCommand = [...smoothHuman];
+});
+
+new Camera(video, {
+  onFrame: async () => {
+    if(video.videoWidth)
+      await hands.send({image: video});
+  },
+  width: 1280,
+  height: 720
+}).start();
+
+/* ================= PWA INSTALLATION & SERVICE WORKER ================= */
+const installBanner     = document.getElementById("installBanner");
+const installBannerText = document.getElementById("installBannerText");
+const bannerInstallBtn  = document.getElementById("bannerInstallBtn");
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+let deferredPrompt = null;
+
+function dismissInstallBanner(){
+  installBanner.style.display = "none";
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = "inline-block";
+  if(!isStandalone){
+    bannerInstallBtn.style.display = "inline-block";
+    installBannerText.innerHTML = "Install <b>RehabHand</b> as a standalone app on your desktop or home screen?";
+    installBanner.style.display = "block";
+  }
+});
+
+async function installPWA(){
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if(outcome === "accepted"){
+    installBtn.style.display = "none";
+    installBanner.style.display = "none";
+  }
+  deferredPrompt = null;
+}
+
+window.addEventListener("appinstalled", () => {
+  installBtn.style.display = "none";
+  installBanner.style.display = "none";
+  installHint.style.display = "none";
+  deferredPrompt = null;
+});
+
+if(isIos && !isStandalone){
+  installHint.style.display = "block";
+  installHint.innerText = "On iPhone/iPad: tap Share (↑) → Add to Home Screen to install as an app.";
+  bannerInstallBtn.style.display = "none";
+  installBannerText.innerHTML = "Install <b>RehabHand</b> on iPhone/iPad: tap <b>Share (↑)</b> then <b>Add to Home Screen</b>.";
+  installBanner.style.display = "block";
+}
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
