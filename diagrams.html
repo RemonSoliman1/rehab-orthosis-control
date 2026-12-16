@@ -199,154 +199,154 @@ const THEMES = [
 
 function createInitialBlockDiagram() {
   return {
-    width: 1620,
-    height: 1080,
+    width: 1720,
+    height: 1120,
     zones: [
-      { x: 20, y: 55, w: 320, h: 590, label: "1. Command & Visual Monitoring (Browser — index.html)", fill: "#eff6ff", stroke: "#93c5fd", color: "#1e3a8a" },
-      { x: 370, y: 55, w: 450, h: 590, label: "2. Embedded Controller (Raspberry Pi 4/5 — rehab_server_adaptive_pid.py)", fill: "#ecfdf5", stroke: "#6ee7b7", color: "#065f46" },
-      { x: 850, y: 55, w: 745, h: 590, label: "3. PWM Driver, Actuation & Mechanical Plant", fill: "#f5f3ff", stroke: "#c4b5fd", color: "#4c1d95" },
-      { x: 370, y: 670, w: 1225, h: 170, label: "4. Downstream Sensors (AFTER Motor / Orthosis Motion -> Feedback Back to Pi & Browser)", fill: "#fffbeb", stroke: "#fcd34d", color: "#92400e" },
-      { x: 20, y: 865, w: 1575, h: 175, label: "5. Power Distribution (DC-DC Buck 6V for Servos + 5V Pi Supply + Common GND)", fill: "#fef2f2", stroke: "#fca5a5", color: "#991b1b" }
+      { x: 20, y: 95, w: 325, h: 575, label: "1. Command & Visual Monitoring (Browser — index.html)", fill: "#eff6ff", stroke: "#93c5fd", color: "#1e3a8a" },
+      { x: 425, y: 95, w: 430, h: 575, label: "2. Embedded Controller (Raspberry Pi 4/5 — adaptive PID)", fill: "#ecfdf5", stroke: "#6ee7b7", color: "#065f46" },
+      { x: 945, y: 95, w: 750, h: 575, label: "3. PWM Driver, Actuation & Mechanical Plant", fill: "#f5f3ff", stroke: "#c4b5fd", color: "#4c1d95" },
+      { x: 425, y: 710, w: 1270, h: 175, label: "4. Downstream Hardware Sensors (AFTER Motor / Hand Motion -> Feedback)", fill: "#fffbeb", stroke: "#fcd34d", color: "#92400e" },
+      { x: 20, y: 910, w: 1675, h: 175, label: "5. Power Distribution (DC-DC Buck 6V for Servos + 5V Pi Supply + Common GND)", fill: "#fef2f2", stroke: "#fca5a5", color: "#991b1b" }
     ],
     nodes: [
-      { id: "master", x: 45, y: 100, w: 270, h: 70, shape: "rect", fill: "#dbeafe", stroke: "#2563eb", color: "#1e3a8a", bold: true,
+      { id: "master", x: 45, y: 140, w: 275, h: 68, shape: "rect", fill: "#dbeafe", stroke: "#2563eb", color: "#1e3a8a", bold: true,
         label: "Master Healthy Hand\nVoluntary Dominant Reference (θ_ref)" },
-      { id: "cam", x: 45, y: 200, w: 270, h: 75, shape: "rect", fill: "#ffffff", stroke: "#3b82f6", color: "#0f172a",
+      { id: "cam", x: 45, y: 240, w: 275, h: 72, shape: "rect", fill: "#ffffff", stroke: "#3b82f6", color: "#0f172a",
         label: "Laptop / Phone Webcam\n1280×720 Stream\nSees Master + Orthosis Hands" },
-      { id: "cv", x: 45, y: 310, w: 270, h: 135, shape: "rect", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a",
+      { id: "cv", x: 45, y: 345, w: 275, h: 132, shape: "rect", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a",
         label: "Browser App (index.html PWA)\n• MediaPipe Hands (21 landmarks)\n• (180 - θ)×1.5 [0..180°]\n• EMA Filter (α = 0.25)\n• Gestures + 20 Hz Rate Limiter" },
-      { id: "cv_mon", x: 45, y: 485, w: 270, h: 130, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
+      { id: "cv_mon", x: 45, y: 515, w: 275, h: 128, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
         label: "Visual Monitor & CSV Logger\n• Tracks Orthosis CV (Blue)\n• poseError (ACCEPT_ERR = 12°)\n• Updates Flex & Touch UI\n• Exports rehab_control_data.csv" },
 
-      { id: "ws", x: 400, y: 100, w: 390, h: 70, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
+      { id: "ws", x: 450, y: 140, w: 380, h: 68, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
         label: "WebSocket Server (asyncio)\nws://0.0.0.0:8765 (or wss://)\nReceives CV cmds | Sends 20 Hz telemetry" },
-      { id: "spd", x: 400, y: 205, w: 180, h: 85, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
-        label: "CV Speed Estimator\nv_CV = Δθ_CV / Δt (°/s)\nDrives Adaptive Schedule" },
-      { id: "pid", x: 605, y: 205, w: 185, h: 115, shape: "rect", fill: "#a7f3d0", stroke: "#047857", color: "#064e3b", bold: true,
-        label: "Adaptive External PID\nIndex (CH0/A1) & Middle (CH1/A0)\nBase Kp=0.30, Ki=0.01, Kd=0.02\nTrim ±15° + Anti-Windup" },
-      { id: "direct", x: 400, y: 335, w: 180, h: 75, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
-        label: "Direct CV Path\nThumb(CH3), Ring(CH7),\nPinky(CH5) — No Flex" },
-      { id: "sum", x: 605, y: 345, w: 185, h: 65, shape: "rect", fill: "#ffffff", stroke: "#059669", color: "#064e3b", bold: true,
+      { id: "spd", x: 450, y: 245, w: 165, h: 85, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
+        label: "CV Speed Estimator\nv_CV = Δθ_CV / Δt (°/s)\nSchedules Gains" },
+      { id: "pid", x: 645, y: 245, w: 185, h: 112, shape: "rect", fill: "#a7f3d0", stroke: "#047857", color: "#064e3b", bold: true,
+        label: "Adaptive External PID\nIndex (CH0/A1) & Mid (CH1/A0)\nKp=0.30, Ki=0.01, Kd=0.02\nTrim ±15° + Anti-Windup" },
+      { id: "direct", x: 450, y: 375, w: 165, h: 72, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
+        label: "Direct CV Path\nThumb(CH3), Ring(CH7),\nPinky(CH5)" },
+      { id: "sum", x: 645, y: 385, w: 185, h: 62, shape: "rect", fill: "#ffffff", stroke: "#059669", color: "#064e3b", bold: true,
         label: "Summing Combine\nu = θ_CV + Δu_PID (±15°)" },
-      { id: "safe", x: 400, y: 440, w: 390, h: 80, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
+      { id: "safe", x: 450, y: 475, w: 380, h: 78, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
         label: "Touch Safety Clamp & PID Reset\nIf Touch[i]==1 & target > current:\nFreeze Closing + Reset Index/Middle PID" },
-      { id: "step", x: 400, y: 545, w: 390, h: 70, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b",
+      { id: "step", x: 450, y: 580, w: 380, h: 68, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b",
         label: "Adaptive Slew-Rate Limiter & Invert\n6°–20°/step | Clamp [0..180°] | hw = 180 - target" },
 
-      { id: "pca", x: 880, y: 120, w: 310, h: 145, shape: "rect", fill: "#ede9fe", stroke: "#7c3aed", color: "#4c1d95", bold: true,
-        label: "PCA9685 (16-Ch 12-bit PWM Driver)\nI2C Addr: 0x40 | 50 Hz (4.88 µs/tick)\nBetween Raspberry Pi & Servos\nCH3=Thumb, CH0=Index, CH1=Middle,\nCH7=Ring, CH5=Pinky (500–2500 µs)" },
-      { id: "servo", x: 880, y: 325, w: 310, h: 150, shape: "rect", fill: "#ddd6fe", stroke: "#6d28d9", color: "#4c1d95", bold: true,
-        label: "5× MG995 Servo Motors (6V Rail)\n\n[Feedback #1: Internal Servo Loop]\nPotentiometer + H-Bridge IC\nholds commanded horn angle" },
-      { id: "plant", x: 1245, y: 295, w: 325, h: 190, shape: "rect", fill: "#fce7f3", stroke: "#db2777", color: "#831843", bold: true,
-        label: "3D-Printed Orthosis & Impaired Hand\n(Mechanical / Anatomical Plant)\n\n• Active Flexion: Palmar Tendon Cables\n• Passive Extension: Dorsal Elastic Bands\n• Produces actual finger angles &\n  palm contact after actuation" },
+      { id: "pca", x: 970, y: 150, w: 280, h: 145, shape: "rect", fill: "#ede9fe", stroke: "#7c3aed", color: "#4c1d95", bold: true,
+        label: "PCA9685 (16-Ch 12-bit PWM)\nI2C Addr: 0x40 | 50 Hz (4.88 µs/tick)\nBetween Raspberry Pi & Servos\nCH3=Thumb, CH0=Idx, CH1=Mid,\nCH7=Ring, CH5=Pinky (500–2500 µs)" },
+      { id: "servo", x: 970, y: 350, w: 280, h: 150, shape: "rect", fill: "#ddd6fe", stroke: "#6d28d9", color: "#4c1d95", bold: true,
+        label: "5× MG995 Servos (6V Rail)\n\n[Feedback #1: Internal Servo Loop]\nPotentiometer + H-Bridge IC\nholds commanded horn angle" },
+      { id: "plant", x: 1370, y: 330, w: 300, h: 190, shape: "rect", fill: "#fce7f3", stroke: "#db2777", color: "#831843", bold: true,
+        label: "3D-Printed Orthosis & Hand\n(Mechanical / Anatomical Plant)\n\n• Active Flexion: Palmar Tendons\n• Passive Extension: Elastic Bands\n• Produces actual finger angles &\n  palm contact after actuation" },
 
-      { id: "flex", x: 1265, y: 710, w: 300, h: 105, shape: "rect", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
+      { id: "flex", x: 1370, y: 755, w: 300, h: 105, shape: "rect", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
         label: "Feedback #3: 2× Flex Sensors\nMounted on Orthosis AFTER Motor\nA0 = Middle | A1 = Index\nVoltage divider -> V drops on bend" },
-      { id: "ads", x: 880, y: 710, w: 315, h: 105, shape: "rect", fill: "#fde68a", stroke: "#b45309", color: "#78350f", bold: true,
-        label: "ADS1115 (16-bit ΔΣ ADC + 4:1 MUX)\nI2C Addr: 0x48 | LSB = 125 µV\nDigitizes A0 & A1 -> 3-point Cal\nSends Flex Angles back to Pi PID" },
-      { id: "touch", x: 400, y: 710, w: 390, h: 105, shape: "rect", fill: "#ffedd5", stroke: "#ea580c", color: "#7c2d12", bold: true,
+      { id: "ads", x: 970, y: 755, w: 285, h: 105, shape: "rect", fill: "#fde68a", stroke: "#b45309", color: "#78350f", bold: true,
+        label: "ADS1115 (16-bit ΔΣ ADC + MUX)\nI2C Addr: 0x48 | LSB = 125 µV\nDigitizes A0 & A1 -> 3-point Cal\nSends Flex Angles back to Pi PID" },
+      { id: "touch", x: 450, y: 755, w: 380, h: 105, shape: "rect", fill: "#ffedd5", stroke: "#ea580c", color: "#7c2d12", bold: true,
         label: "Feedback #2: 4× Palm Touch Sensors\nTriggered AFTER Fingers Close to Palm\nGPIO23(Idx), GPIO17(Mid-off), GPIO22(Rng), GPIO27(Pnk)\nBinary 0/1 Safety Feedback -> Pi GPIO" },
 
-      { id: "bat", x: 45, y: 920, w: 220, h: 80, shape: "rect", fill: "#fef9c3", stroke: "#ca8a04", color: "#713f12", bold: true,
+      { id: "bat", x: 45, y: 960, w: 215, h: 80, shape: "rect", fill: "#fef9c3", stroke: "#ca8a04", color: "#713f12", bold: true,
         label: "Power Source\n12V Adapter / LiPo Battery" },
-      { id: "buck", x: 335, y: 910, w: 280, h: 100, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
+      { id: "buck", x: 335, y: 950, w: 270, h: 100, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
         label: "DC-DC Buck Converter\nSwitching Step-Down Regulator\nOutputs Stable 6V High-Current\n(For 5× MG995 Servos)" },
-      { id: "pi_psu", x: 685, y: 910, w: 270, h: 100, shape: "rect", fill: "#dcfce7", stroke: "#16a34a", color: "#14532d",
+      { id: "pi_psu", x: 685, y: 950, w: 265, h: 100, shape: "rect", fill: "#dcfce7", stroke: "#16a34a", color: "#14532d",
         label: "Raspberry Pi 5V PSU\n5V USB-C Supply\nPi 3.3V Pin powers Logic:\nPCA VCC, ADS VDD, Touch" },
-      { id: "gnd", x: 1025, y: 915, w: 310, h: 90, shape: "rect", fill: "#e2e8f0", stroke: "#475569", color: "#0f172a", bold: true,
+      { id: "gnd", x: 1045, y: 955, w: 315, h: 90, shape: "rect", fill: "#e2e8f0", stroke: "#475569", color: "#0f172a", bold: true,
         label: "Common Ground (Shared GND)\nBuck 6V GND ↔ PCA9685 GND ↔\nServos GND ↔ Pi GND ↔ ADS1115 GND" },
     ],
     edges: [
       { id: "e1", from: "master", to: "cam", label: "Visual capture", color: "#2563eb", dashed: false },
       { id: "e2", from: "cam", to: "cv", label: "Frames", color: "#2563eb", dashed: false },
-      { id: "e3", from: "cv", to: "ws", label: "WebSocket JSON (20 Hz) θ_ref", color: "#2563eb", dashed: false },
+      { id: "e3", from: "cv", to: "ws", label: "WS JSON (20 Hz)\nθ_ref", color: "#2563eb", dashed: false, viaX: 385, labelY: 225 },
       { id: "e4", from: "ws", to: "spd", label: "", color: "#059669", dashed: false },
-      { id: "e5", from: "ws", to: "direct", label: "", color: "#059669", dashed: false },
+      { id: "e5", from: "ws", to: "direct", label: "", color: "#059669", dashed: false, viaX: 438 },
       { id: "e6", from: "spd", to: "pid", label: "v_CV", color: "#059669", dashed: false },
       { id: "e7", from: "pid", to: "sum", label: "Δu_PID", color: "#047857", dashed: false },
       { id: "e8", from: "direct", to: "safe", label: "Direct CV", color: "#059669", dashed: false },
       { id: "e9", from: "sum", to: "safe", label: "u", color: "#059669", dashed: false },
       { id: "e10", from: "safe", to: "step", label: "", color: "#059669", dashed: false },
-      { id: "e11", from: "step", to: "pca", label: "I2C (SDA/SCL)", color: "#7c3aed", dashed: false },
+      { id: "e11", from: "step", to: "pca", label: "I2C\n(SDA/SCL)", color: "#7c3aed", dashed: false, viaX: 912, labelY: 450 },
       { id: "e12", from: "pca", to: "servo", label: "5× PWM (50 Hz)", color: "#7c3aed", dashed: false },
-      { id: "e13", from: "servo", to: "plant", label: "Tendons + Elastics", color: "#db2777", dashed: false },
-      { id: "f1", from: "plant", to: "flex", label: "Finger bend (after motor)", color: "#d97706", dashed: true },
-      { id: "f2", from: "flex", to: "ads", label: "Analog V (A0, A1)", color: "#d97706", dashed: true },
-      { id: "f3", from: "ads", to: "pid", label: "I2C Flex Feedback #3 -> PID", color: "#d97706", dashed: true, viaX: 835 },
-      { id: "f4", from: "plant", to: "touch", label: "Palm contact (after motor)", color: "#ea580c", dashed: true, viaY: 660 },
-      { id: "f5", from: "touch", to: "safe", label: "GPIO Feedback #2 (Safety Stop)", color: "#dc2626", dashed: true },
-      { id: "f6", from: "ws", to: "cv_mon", label: "20 Hz Telemetry (Flex + Touch)", color: "#0284c7", dashed: true, viaX: 352 },
-      { id: "f7", from: "plant", to: "cam", label: "Feedback #4: Orthosis Hand -> Camera -> CV Monitor", color: "#0284c7", dashed: true, viaY: 78 },
+      { id: "e13", from: "servo", to: "plant", label: "Tendons +\nElastics", color: "#db2777", dashed: false },
+      { id: "f1", from: "plant", to: "flex", label: "Finger bend\n(after motor)", color: "#d97706", dashed: true },
+      { id: "f2", from: "flex", to: "ads", label: "Analog V\n(A0, A1)", color: "#d97706", dashed: true },
+      { id: "f3", from: "ads", to: "pid", label: "I2C Flex\nFeedback #3\n-> PID", color: "#d97706", dashed: true, viaX: 880, viaY: 732, labelX: 880, labelY: 315 },
+      { id: "f4", from: "plant", to: "touch", label: "Palm contact (after motor)", color: "#ea580c", dashed: true, viaY: 690, labelX: 1220, labelY: 690 },
+      { id: "f5", from: "touch", to: "safe", label: "GPIO Feedback #2\n(Safety Stop)", color: "#dc2626", dashed: true, viaX: 398, labelY: 590 },
+      { id: "f6", from: "ws", to: "cv_mon", label: "20 Hz Telemetry\n(Flex + Touch)", color: "#0284c7", dashed: true, viaX: 365, labelY: 525 },
+      { id: "f7", from: "plant", to: "cam", label: "Feedback #4: Orthosis Hand -> Camera -> CV Visual Monitor", color: "#0284c7", dashed: true, viaY: 64 },
       { id: "p1", from: "bat", to: "buck", label: "12V In", color: "#b45309", dashed: false },
-      { id: "p2", from: "buck", to: "pca", label: "Stable 6V Servo Power (V+)", color: "#dc2626", dashed: false, viaY: 852, viaX: 835 },
-      { id: "p3", from: "pi_psu", to: "step", label: "5V Pi Supply", color: "#16a34a", dashed: false, viaX: 808 },
-      { id: "p4", from: "buck", to: "gnd", label: "Shared 0V", color: "#64748b", dashed: true, viaY: 1025 },
+      { id: "p2", from: "buck", to: "pca", label: "Stable 6V Servo Power (V+)", color: "#dc2626", dashed: false, viaY: 895, viaX: 932, labelX: 695, labelY: 895 },
+      { id: "p3", from: "pi_psu", to: "step", label: "5V Pi Supply", color: "#16a34a", dashed: false, viaX: 855 },
+      { id: "p4", from: "buck", to: "gnd", label: "Shared 0V", color: "#64748b", dashed: true, viaY: 1068 },
     ]
   };
 }
 
 function createInitialFlowchart() {
   return {
-    width: 1600,
+    width: 1700,
     height: 1220,
     zones: [
-      { x: 20, y: 55, w: 740, h: 1130, label: "LEFT: Browser / Webcam App (index.html — 30–60 FPS CV & 20 Hz Command Output)", fill: "#eff6ff", stroke: "#93c5fd", color: "#1e3a8a" },
-      { x: 790, y: 55, w: 785, h: 1130, label: "RIGHT: Raspberry Pi 4/5 Server (rehab_server_adaptive_pid.py — Asyncio + Hardware Control)", fill: "#ecfdf5", stroke: "#6ee7b7", color: "#065f46" }
+      { x: 20, y: 60, w: 745, h: 1125, label: "LEFT: Browser / Webcam App (index.html — 30–60 FPS CV & 20 Hz Command Output)", fill: "#eff6ff", stroke: "#93c5fd", color: "#1e3a8a" },
+      { x: 845, y: 60, w: 830, h: 1125, label: "RIGHT: Raspberry Pi 4/5 Server (rehab_server_adaptive_pid.py — Asyncio + Hardware Control)", fill: "#ecfdf5", stroke: "#6ee7b7", color: "#065f46" }
     ],
     nodes: [
-      { id: "fn_start", x: 230, y: 95, w: 320, h: 70, shape: "pill", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a", bold: true,
+      { id: "fn_start", x: 230, y: 100, w: 320, h: 70, shape: "pill", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a", bold: true,
         label: "START Browser App (PWA)\nStart 1280×720 Camera + MediaPipe" },
-      { id: "fn_ws", x: 230, y: 190, w: 320, h: 55, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
+      { id: "fn_ws", x: 230, y: 195, w: 320, h: 55, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
         label: "Connect WebSocket to Pi\nws://IP:8765 or wss://tunnel" },
-      { id: "fn_det", x: 265, y: 270, w: 250, h: 85, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
+      { id: "fn_det", x: 265, y: 280, w: 250, h: 85, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
         label: "Hands Detected\nin Frame?" },
-      { id: "fn_rst", x: 40, y: 285, w: 185, h: 60, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d",
+      { id: "fn_rst", x: 40, y: 295, w: 185, h: 60, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d",
         label: "commandWrist = null\nWait next frame" },
-      { id: "fn_lock", x: 215, y: 380, w: 350, h: 60, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
+      { id: "fn_lock", x: 215, y: 390, w: 350, h: 60, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
         label: "Lock/Match Master Wrist (human, green)\n& Slave Wrist (robot, blue if 2 hands)" },
-      { id: "fn_ang", x: 165, y: 465, w: 450, h: 65, shape: "rect", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a",
+      { id: "fn_ang", x: 165, y: 475, w: 450, h: 65, shape: "rect", fill: "#dbeafe", stroke: "#1d4ed8", color: "#1e3a8a",
         label: "Compute 5 Angles: (180 - θ)×1.5 [0..180°]\nApply EMA Filter (α = 0.25) -> smoothHuman / smoothRobot" },
-      { id: "fn_rob", x: 265, y: 555, w: 250, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
+      { id: "fn_rob", x: 265, y: 565, w: 250, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
         label: "Orthosis Hand\n(robot) visible?" },
-      { id: "fn_log", x: 35, y: 560, w: 195, h: 75, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
+      { id: "fn_log", x: 35, y: 570, w: 195, h: 75, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
         label: "poseError (ACCEPT_ERR=12°)\nLog CSV: θ_ref, θ_cv, θ_flex" },
-      { id: "fn_gest", x: 175, y: 665, w: 430, h: 95, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
+      { id: "fn_gest", x: 175, y: 675, w: 430, h: 95, shape: "rect", fill: "#ffffff", stroke: "#2563eb", color: "#0f172a",
         label: "Gesture Priority:\n1. Peace > 800ms -> CAL_SEQ (force)\n2. Custom Match (<70 err) -> CUSTOM_1/2\n3. Fist -> [180×5] | Open -> [0×5] | Else -> LIVE" },
-      { id: "fn_rate", x: 265, y: 790, w: 250, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
+      { id: "fn_rate", x: 265, y: 800, w: 250, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
         label: "Elapsed ≥ 50 ms\n(20 Hz) OR force?" },
-      { id: "fn_send", x: 185, y: 900, w: 410, h: 70, shape: "para", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
+      { id: "fn_send", x: 185, y: 910, w: 410, h: 70, shape: "para", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
         label: "Send JSON Command to Pi via WebSocket\nReceive 20 Hz Telemetry -> Update Flex & Touch UI" },
 
-      { id: "pn_init", x: 960, y: 95, w: 440, h: 85, shape: "pill", fill: "#d1fae5", stroke: "#047857", color: "#064e3b", bold: true,
+      { id: "pn_init", x: 1005, y: 100, w: 440, h: 85, shape: "pill", fill: "#d1fae5", stroke: "#047857", color: "#064e3b", bold: true,
         label: "START Raspberry Pi Server\nInit I2C (PCA9685 @ 0x40 50Hz, ADS1115 @ 0x48)\nInit Touch GPIO (23, 17[off], 22, 27) | Listen :8765" },
-      { id: "pn_telem", x: 1235, y: 215, w: 315, h: 90, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
+      { id: "pn_telem", x: 1275, y: 220, w: 315, h: 90, shape: "rect", fill: "#e0f2fe", stroke: "#0284c7", color: "#0c4a6e",
         label: "Parallel 20 Hz Telemetry Loop\nRead ADS1115 A0(Mid), A1(Idx)\n+ 3-pt Cal + GPIO Touch -> Send JSON" },
-      { id: "pn_rx", x: 830, y: 220, w: 345, h: 80, shape: "para", fill: "#ffffff", stroke: "#059669", color: "#0f172a",
+      { id: "pn_rx", x: 875, y: 225, w: 345, h: 80, shape: "para", fill: "#ffffff", stroke: "#059669", color: "#0f172a",
         label: "Receive JSON Command\nParse desired_angles [0..4]\n(OPEN=[0×5], FIST=[180×5], LIVE)" },
-      { id: "pn_read", x: 830, y: 335, w: 345, h: 75, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
+      { id: "pn_read", x: 875, y: 340, w: 345, h: 75, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
         label: "Compute v_CV = Δθ / Δt\nRead Flex Angles [Middle A0, Index A1]\nRead Touch States [Idx, Mid, Rng, Pnk]" },
-      { id: "pn_loop", x: 845, y: 440, w: 315, h: 55, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
+      { id: "pn_loop", x: 890, y: 445, w: 315, h: 55, shape: "rect", fill: "#d1fae5", stroke: "#059669", color: "#064e3b", bold: true,
         label: "For servo_index = 0..4\ntarget = cv_to_servo(desired_angles[i])" },
-      { id: "pn_pid_q", x: 880, y: 525, w: 245, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
+      { id: "pn_pid_q", x: 925, y: 530, w: 245, h: 80, shape: "diamond", fill: "#fef3c7", stroke: "#d97706", color: "#78350f", bold: true,
         label: "Finger Index (1)\nor Middle (2)?" },
-      { id: "pn_pid", x: 1200, y: 510, w: 345, h: 115, shape: "rect", fill: "#a7f3d0", stroke: "#047857", color: "#064e3b", bold: true,
+      { id: "pn_pid", x: 1245, y: 515, w: 345, h: 115, shape: "rect", fill: "#a7f3d0", stroke: "#047857", color: "#064e3b", bold: true,
         label: "AdaptivePID.update():\n• EMA Filter (0.25) on flex\n• Derivative-on-measurement\n• Schedule Kp, Ki, Kd by v_CV & error\n• Anti-windup (±15°) -> target += corr" },
-      { id: "pn_tch_q", x: 880, y: 645, w: 245, h: 80, shape: "diamond", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
+      { id: "pn_tch_q", x: 925, y: 650, w: 245, h: 80, shape: "diamond", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
         label: "Touch[i-1]==1 AND\ntarget > current?" },
-      { id: "pn_clamp", x: 1225, y: 650, w: 280, h: 70, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
+      { id: "pn_clamp", x: 1270, y: 655, w: 270, h: 70, shape: "rect", fill: "#fee2e2", stroke: "#dc2626", color: "#7f1d1d", bold: true,
         label: "Safety Stop!\ntarget = current_angles[i]\nReset Index/Middle PID" },
-      { id: "pn_step", x: 835, y: 760, w: 335, h: 65, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
+      { id: "pn_step", x: 880, y: 765, w: 335, h: 65, shape: "rect", fill: "#ffffff", stroke: "#10b981", color: "#0f172a",
         label: "Adaptive Slew-Rate Step Limiter\nstep_limit = 6° + 14° * speed_factor\nClamp target [0..180°]" },
-      { id: "pn_pwm", x: 835, y: 855, w: 335, h: 70, shape: "rect", fill: "#ede9fe", stroke: "#7c3aed", color: "#4c1d95", bold: true,
+      { id: "pn_pwm", x: 880, y: 860, w: 335, h: 70, shape: "rect", fill: "#ede9fe", stroke: "#7c3aed", color: "#4c1d95", bold: true,
         label: "Apply INVERT_SERVO (180 - target)\nWrite PCA9685 PWM (500–2500 µs)\nMG995 Internal Loop Moves Orthosis" },
-      { id: "pn_phys", x: 835, y: 955, w: 335, h: 65, shape: "pill", fill: "#fce7f3", stroke: "#db2777", color: "#831843", bold: true,
+      { id: "pn_phys", x: 880, y: 960, w: 335, h: 65, shape: "pill", fill: "#fce7f3", stroke: "#db2777", color: "#831843", bold: true,
         label: "Physical Orthosis Moves Hand\n(Flex bends, Touch triggers, Cam sees)" }
     ],
     edges: [
       { id: "fe1", from: "fn_start", to: "fn_ws", label: "", color: "#2563eb", dashed: false },
       { id: "fe2", from: "fn_ws", to: "fn_det", label: "", color: "#2563eb", dashed: false },
       { id: "fe3", from: "fn_det", to: "fn_rst", label: "No", color: "#dc2626", dashed: false },
-      { id: "fe4", from: "fn_rst", to: "fn_det", label: "Next frame", color: "#dc2626", dashed: true, viaY: 258 },
+      { id: "fe4", from: "fn_rst", to: "fn_det", label: "Next frame", color: "#dc2626", dashed: true, viaY: 262 },
       { id: "fe5", from: "fn_det", to: "fn_lock", label: "Yes", color: "#16a34a", dashed: false },
       { id: "fe6", from: "fn_lock", to: "fn_ang", label: "", color: "#2563eb", dashed: false },
       { id: "fe7", from: "fn_ang", to: "fn_rob", label: "", color: "#2563eb", dashed: false },
@@ -354,12 +354,12 @@ function createInitialFlowchart() {
       { id: "fe9", from: "fn_log", to: "fn_gest", label: "", color: "#0284c7", dashed: false },
       { id: "fe10", from: "fn_rob", to: "fn_gest", label: "No", color: "#2563eb", dashed: false },
       { id: "fe11", from: "fn_gest", to: "fn_rate", label: "", color: "#2563eb", dashed: false },
-      { id: "fe12", from: "fn_rate", to: "fn_det", label: "No (skip)", color: "#94a3b8", dashed: true, viaX: 695 },
+      { id: "fe12", from: "fn_rate", to: "fn_det", label: "No (skip)", color: "#94a3b8", dashed: true, viaX: 700 },
       { id: "fe13", from: "fn_rate", to: "fn_send", label: "Yes", color: "#16a34a", dashed: false },
-      { id: "fe14", from: "fn_send", to: "pn_rx", label: "WebSocket JSON -> Pi", color: "#059669", dashed: false, viaX: 775 },
+      { id: "fe14", from: "fn_send", to: "pn_rx", label: "WebSocket JSON\n(20 Hz -> Pi)", color: "#059669", dashed: false, viaX: 790, labelY: 850 },
       { id: "pe1", from: "pn_init", to: "pn_rx", label: "", color: "#059669", dashed: false },
       { id: "pe2", from: "pn_init", to: "pn_telem", label: "Async task", color: "#0284c7", dashed: true },
-      { id: "pe3", from: "pn_telem", to: "fn_send", label: "20 Hz Telemetry", color: "#0284c7", dashed: true, viaX: 775 },
+      { id: "pe3", from: "pn_telem", to: "fn_send", label: "20 Hz Telemetry\n(Flex + Touch)", color: "#0284c7", dashed: true, viaX: 820, labelY: 310 },
       { id: "pe4", from: "pn_rx", to: "pn_read", label: "", color: "#059669", dashed: false },
       { id: "pe5", from: "pn_read", to: "pn_loop", label: "", color: "#059669", dashed: false },
       { id: "pe6", from: "pn_loop", to: "pn_pid_q", label: "", color: "#059669", dashed: false },
@@ -371,8 +371,8 @@ function createInitialFlowchart() {
       { id: "pe12", from: "pn_tch_q", to: "pn_step", label: "No", color: "#16a34a", dashed: false },
       { id: "pe13", from: "pn_step", to: "pn_pwm", label: "", color: "#7c3aed", dashed: false },
       { id: "pe14", from: "pn_pwm", to: "pn_phys", label: "", color: "#db2777", dashed: false },
-      { id: "pe15", from: "pn_phys", to: "pn_read", label: "Flex & Touch Feedback", color: "#d97706", dashed: true, viaX: 1555 },
-      { id: "pe16", from: "pn_phys", to: "fn_det", label: "Visual Orthosis Feedback to Camera", color: "#0284c7", dashed: true, viaY: 1125, viaX: 775 }
+      { id: "pe15", from: "pn_phys", to: "pn_read", label: "Flex & Touch\nFeedback", color: "#d97706", dashed: true, viaX: 1625 },
+      { id: "pe16", from: "pn_phys", to: "fn_det", label: "Visual Orthosis Feedback to Camera", color: "#0284c7", dashed: true, viaY: 1125, viaX: 790 }
     ]
   };
 }
@@ -543,19 +543,19 @@ function makeEdgePath(e, fromN, toN) {
     const start = { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
     const end = { x: e.viaX < c2.x ? toN.x : toN.x + toN.w, y: c2.y };
     const d = `M ${start.x} ${start.y} L ${start.x} ${e.viaY} L ${e.viaX} ${e.viaY} L ${e.viaX} ${end.y} L ${end.x} ${end.y}`;
-    return { d, lx: (start.x + e.viaX) / 2, ly: e.viaY };
+    return { d, lx: e.labelX ?? (start.x + e.viaX) / 2, ly: e.labelY ?? e.viaY };
   }
   if (e.viaY !== undefined) {
     const start = { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
     const end = { x: c2.x, y: e.viaY < c2.y ? toN.y : toN.y + toN.h };
     const d = `M ${start.x} ${start.y} L ${start.x} ${e.viaY} L ${end.x} ${e.viaY} L ${end.x} ${end.y}`;
-    return { d, lx: (start.x + end.x) / 2, ly: e.viaY };
+    return { d, lx: e.labelX ?? (start.x + end.x) / 2, ly: e.labelY ?? e.viaY };
   }
   if (e.viaX !== undefined) {
     const start = { x: e.viaX > c1.x ? fromN.x + fromN.w : fromN.x, y: c1.y };
     const end = { x: e.viaX > c2.x ? toN.x + toN.w : toN.x, y: c2.y };
     const d = `M ${start.x} ${start.y} L ${e.viaX} ${start.y} L ${e.viaX} ${end.y} L ${end.x} ${end.y}`;
-    return { d, lx: e.viaX, ly: (start.y + end.y) / 2 };
+    return { d, lx: e.labelX ?? e.viaX, ly: e.labelY ?? (start.y + end.y) / 2 };
   }
 
   const a = getAnchorPoint(fromN, toN);
@@ -612,7 +612,8 @@ function render() {
     svg.appendChild(g);
   });
 
-  // Edges
+  // Edges (paths first, labels collected to render on top of nodes so pills never clip!)
+  const labelLayer = svgEl("g");
   m.edges.forEach(e => {
     const fromN = m.nodes.find(n => n.id === e.from);
     const toN = m.nodes.find(n => n.id === e.to);
@@ -627,18 +628,6 @@ function render() {
     };
     if (e.dashed) pathAttrs["stroke-dasharray"] = "7,5";
     g.appendChild(svgEl("path", pathAttrs));
-
-    if (e.label) {
-      const lines = e.label.split("\n");
-      const bw = Math.max(...lines.map(l => l.length)) * 6.4 + 12;
-      const bh = lines.length * 14 + 6;
-      g.appendChild(svgEl("rect", { x: lx - bw / 2, y: ly - bh / 2, width: bw, height: bh, rx: 4, fill: "rgba(255,255,255,0.94)", stroke: e.color, "stroke-width": 0.8 }));
-      lines.forEach((line, idx) => {
-        const txt = svgEl("text", { x: lx, y: ly - ((lines.length - 1) * 7) + idx * 14 + 4, "text-anchor": "middle", "font-size": "10.5", "font-weight": "600", fill: e.color });
-        txt.textContent = line;
-        g.appendChild(txt);
-      });
-    }
     g.addEventListener("mousedown", ev => {
       ev.stopPropagation();
       selected = { type: "edge", id: e.id };
@@ -652,6 +641,32 @@ function render() {
       document.getElementById("editLabel").focus();
     });
     svg.appendChild(g);
+
+    if (e.label) {
+      const lg = svgEl("g", { class: "edge-group" });
+      const lines = e.label.split("\n");
+      const bw = Math.max(...lines.map(l => l.length)) * 6.4 + 12;
+      const bh = lines.length * 14 + 6;
+      lg.appendChild(svgEl("rect", { x: lx - bw / 2, y: ly - bh / 2, width: bw, height: bh, rx: 4, fill: "rgba(255,255,255,0.96)", stroke: e.color, "stroke-width": isSel ? 2 : 0.9 }));
+      lines.forEach((line, idx) => {
+        const txt = svgEl("text", { x: lx, y: ly - ((lines.length - 1) * 7) + idx * 14 + 4, "text-anchor": "middle", "font-size": "10.5", "font-weight": "600", fill: e.color });
+        txt.textContent = line;
+        lg.appendChild(txt);
+      });
+      lg.addEventListener("mousedown", ev => {
+        ev.stopPropagation();
+        selected = { type: "edge", id: e.id };
+        syncInspector();
+        render();
+      });
+      lg.addEventListener("dblclick", ev => {
+        ev.stopPropagation();
+        selected = { type: "edge", id: e.id };
+        syncInspector();
+        document.getElementById("editLabel").focus();
+      });
+      labelLayer.appendChild(lg);
+    }
   });
 
   // Nodes
@@ -715,6 +730,7 @@ function render() {
 
     svg.appendChild(g);
   });
+  svg.appendChild(labelLayer);
 }
 
 function getSvgPoint(ev) {
