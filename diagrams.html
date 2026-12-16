@@ -171,7 +171,11 @@
         <div class="swatches" id="colorSwatches"></div>
       </div>
       <div id="edgeOnlyFields" style="display:none">
-        <label>Line Style:</label>
+        <label>From Block (Green Handle):</label>
+        <select id="editFrom" onchange="updateSelectedEdgeEndpoints()"></select>
+        <label style="margin-top:6px">To Block (Red Handle):</label>
+        <select id="editTo" onchange="updateSelectedEdgeEndpoints()"></select>
+        <label style="margin-top:6px">Line Style:</label>
         <select id="editDashed" onchange="updateSelectedEdgeStyle()">
           <option value="false">Solid (Forward / Hardware Signal)</option>
           <option value="true">Dashed (Feedback / Telemetry / GND)</option>
@@ -548,7 +552,32 @@ function syncInspector() {
     document.getElementById("editLabel").value = e.label;
     nodeFields.style.display = "none";
     edgeFields.style.display = "block";
+    const fromSel = document.getElementById("editFrom");
+    const toSel = document.getElementById("editTo");
+    const opts = m.nodes
+      .filter(n => n.shape !== "text")
+      .map(n => `<option value="${n.id}">${n.label.split("\n")[0].replace(/</g, "&lt;")}</option>`)
+      .join("");
+    fromSel.innerHTML = opts;
+    toSel.innerHTML = opts;
+    fromSel.value = e.from;
+    toSel.value = e.to;
     document.getElementById("editDashed").value = String(!!e.dashed);
+  }
+}
+
+function updateSelectedEdgeEndpoints() {
+  if (!selected || selected.type !== "edge") return;
+  const e = getModel().edges.find(x => x.id === selected.id);
+  if (!e) return;
+  const newFrom = document.getElementById("editFrom").value;
+  const newTo = document.getElementById("editTo").value;
+  if (newFrom && newFrom !== newTo) {
+    e.from = newFrom;
+    e.to = newTo;
+    delete e.srcSide; delete e.srcT;
+    delete e.tgtSide; delete e.tgtT;
+    render();
   }
 }
 
@@ -904,6 +933,18 @@ function getSvgPoint(ev) {
   return { x: (ev.clientX - rect.left) / zoom, y: (ev.clientY - rect.top) / zoom };
 }
 
+function findNodeAt(px, py, pad = 12) {
+  const m = getModel();
+  for (let i = m.nodes.length - 1; i >= 0; i--) {
+    const n = m.nodes[i];
+    if (n.shape === "text") continue;
+    if (px >= n.x - pad && px <= n.x + n.w + pad && py >= n.y - pad && py <= n.y + n.h + pad) {
+      return n;
+    }
+  }
+  return null;
+}
+
 window.addEventListener("mousemove", ev => {
   if (!dragState) return;
   const pt = getSvgPoint(ev);
@@ -930,10 +971,22 @@ window.addEventListener("mousemove", ev => {
       e.ctrlY = ny;
     }
   } else if (dragState.kind === "edgeStart") {
+    const hit = findNodeAt(pt.x, pt.y, 14);
+    if (hit && hit.id !== dragState.edge.to) {
+      dragState.edge.from = hit.id;
+      dragState.node = hit;
+      syncInspector();
+    }
     const a = nearestBorderAnchor(dragState.node, pt.x, pt.y);
     dragState.edge.srcSide = a.side;
     dragState.edge.srcT = a.t;
   } else if (dragState.kind === "edgeEnd") {
+    const hit = findNodeAt(pt.x, pt.y, 14);
+    if (hit && hit.id !== dragState.edge.from) {
+      dragState.edge.to = hit.id;
+      dragState.node = hit;
+      syncInspector();
+    }
     const a = nearestBorderAnchor(dragState.node, pt.x, pt.y);
     dragState.edge.tgtSide = a.side;
     dragState.edge.tgtT = a.t;
