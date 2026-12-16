@@ -167,8 +167,6 @@
           <option value="pill">Start / End Pill</option>
           <option value="text">Floating Text (No Box)</option>
         </select>
-        <label style="margin-top:8px">Color Theme:</label>
-        <div class="swatches" id="colorSwatches"></div>
       </div>
       <div id="edgeOnlyFields" style="display:none">
         <label>From Block (Green Handle):</label>
@@ -180,8 +178,20 @@
           <option value="false">Solid (Forward / Hardware Signal)</option>
           <option value="true">Dashed (Feedback / Telemetry / GND)</option>
         </select>
-        <button style="margin-top:8px;width:100%" onclick="convertEdgeToFreeBend()">Convert to Free 2D Bend</button>
+        <div style="display:flex;gap:4px;margin-top:8px">
+          <button style="flex:1" onclick="matchEdgeColor('from')">Match From Color</button>
+          <button style="flex:1" onclick="matchEdgeColor('to')">Match To Color</button>
+        </div>
+        <button style="margin-top:6px;width:100%" onclick="convertEdgeToFreeBend()">Convert to Free 2D Bend</button>
         <button style="margin-top:4px;width:100%" onclick="resetSelectedEdgePosition()">Reset Arrow Route &amp; Label</button>
+      </div>
+      <div id="sharedColorSection">
+        <label style="margin-top:4px">Color Theme:</label>
+        <div class="swatches" id="colorSwatches"></div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+          <label style="margin:0">Custom:</label>
+          <input type="color" id="editColorPicker" value="#2563eb" oninput="updateSelectedCustomColor()" style="width:42px;height:26px;padding:0;border:1px solid #cbd5e1;cursor:pointer">
+        </div>
       </div>
       <button class="danger" onclick="deleteSelected()">Delete Selected</button>
     </div>
@@ -199,12 +209,14 @@
 <script>
 const THEMES = [
   { fill: "#dbeafe", stroke: "#2563eb", text: "#1e3a8a" }, // Blue
+  { fill: "#e0f2fe", stroke: "#0284c7", text: "#0c4a6e" }, // Cyan
   { fill: "#d1fae5", stroke: "#059669", text: "#064e3b" }, // Green
   { fill: "#ede9fe", stroke: "#7c3aed", text: "#4c1d95" }, // Purple
   { fill: "#fce7f3", stroke: "#db2777", text: "#831843" }, // Pink
+  { fill: "#fef9c3", stroke: "#ca8a04", text: "#713f12" }, // Yellow / Gold
   { fill: "#fef3c7", stroke: "#d97706", text: "#78350f" }, // Amber
+  { fill: "#ffedd5", stroke: "#ea580c", text: "#7c2d12" }, // Orange
   { fill: "#fee2e2", stroke: "#dc2626", text: "#7f1d1d" }, // Red
-  { fill: "#e0f2fe", stroke: "#0284c7", text: "#0c4a6e" }, // Cyan
   { fill: "#f1f5f9", stroke: "#475569", text: "#0f172a" }, // Gray
 ];
 
@@ -410,10 +422,10 @@ THEMES.forEach(t => {
     if (!selected) return;
     if (selected.type === "node") {
       const n = getModel().nodes.find(x => x.id === selected.id);
-      if (n) { n.fill = t.fill; n.stroke = t.stroke; n.color = t.text; render(); }
+      if (n) { n.fill = t.fill; n.stroke = t.stroke; n.color = t.text; document.getElementById("editColorPicker").value = t.stroke; render(); }
     } else {
       const e = getModel().edges.find(x => x.id === selected.id);
-      if (e) { e.color = t.stroke; render(); }
+      if (e) { e.color = t.stroke; document.getElementById("editColorPicker").value = t.stroke; render(); }
     }
   };
   swatchesEl.appendChild(s);
@@ -544,12 +556,14 @@ function syncInspector() {
     if (!n) return;
     document.getElementById("editLabel").value = n.label;
     document.getElementById("editShape").value = n.shape;
+    document.getElementById("editColorPicker").value = n.stroke;
     nodeFields.style.display = "block";
     edgeFields.style.display = "none";
   } else {
     const e = m.edges.find(x => x.id === selected.id);
     if (!e) return;
     document.getElementById("editLabel").value = e.label;
+    document.getElementById("editColorPicker").value = e.color;
     nodeFields.style.display = "none";
     edgeFields.style.display = "block";
     const fromSel = document.getElementById("editFrom");
@@ -566,13 +580,48 @@ function syncInspector() {
   }
 }
 
+function matchEdgeColor(which) {
+  if (!selected || selected.type !== "edge") return;
+  const m = getModel();
+  const e = m.edges.find(x => x.id === selected.id);
+  if (!e) return;
+  const targetId = which === "from" ? e.from : e.to;
+  const n = m.nodes.find(x => x.id === targetId);
+  if (n) {
+    e.color = n.stroke;
+    document.getElementById("editColorPicker").value = e.color;
+    render();
+  }
+}
+
+function updateSelectedCustomColor() {
+  if (!selected) return;
+  const c = document.getElementById("editColorPicker").value;
+  const m = getModel();
+  if (selected.type === "node") {
+    const n = m.nodes.find(x => x.id === selected.id);
+    if (n) { n.stroke = c; n.color = c; render(); }
+  } else {
+    const e = m.edges.find(x => x.id === selected.id);
+    if (e) { e.color = c; render(); }
+  }
+}
+
 function updateSelectedEdgeEndpoints() {
   if (!selected || selected.type !== "edge") return;
-  const e = getModel().edges.find(x => x.id === selected.id);
+  const m = getModel();
+  const e = m.edges.find(x => x.id === selected.id);
   if (!e) return;
   const newFrom = document.getElementById("editFrom").value;
   const newTo = document.getElementById("editTo").value;
   if (newFrom && newFrom !== newTo) {
+    if (newFrom !== e.from) {
+      const fn = m.nodes.find(x => x.id === newFrom);
+      if (fn) {
+        e.color = fn.stroke;
+        document.getElementById("editColorPicker").value = e.color;
+      }
+    }
     e.from = newFrom;
     e.to = newTo;
     delete e.srcSide; delete e.srcT;
@@ -973,6 +1022,9 @@ window.addEventListener("mousemove", ev => {
   } else if (dragState.kind === "edgeStart") {
     const hit = findNodeAt(pt.x, pt.y, 14);
     if (hit && hit.id !== dragState.edge.to) {
+      if (hit.id !== dragState.edge.from) {
+        dragState.edge.color = hit.stroke;
+      }
       dragState.edge.from = hit.id;
       dragState.node = hit;
       syncInspector();
