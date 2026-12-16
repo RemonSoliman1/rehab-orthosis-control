@@ -308,3 +308,20 @@ where $R_a, L_a$ are armature resistance/inductance, $K_e, K_t$ are back-EMF and
 | **Part 1 — Sampling & Nyquist Theorem** | Control & telemetry sample at $f_s = 20\text{ Hz}$ ($T_s = 50\text{ ms}$, $f_N = 10\text{ Hz} > 2 \times 5\text{ Hz}$), capturing all voluntary/rehab hand dynamics without aliasing. |
 | **Part 2 — Multiplexers (MUX)** | **ADS1115 Internal 4:1 CMOS Analog MUX:** Routes Middle (`A0`) and Index (`A1`) flex voltage dividers sequentially into one $\Delta\Sigma$ ADC core—saving hardware cost, board space, power, and avoiding multi-ADC gain mismatch. |
 | **Part 2 — Signal Distribution / Expansion** | **PCA9685 16-Channel PWM Controller:** Receives serial I2C commands across 2 Pi pins (`SDA`/`SCL`) and outputs 5 parallel, jitter-free 12-bit hardware PWM waveforms ($4.88\,\mu\text{s}$ resolution at $50\text{ Hz}$) to the MG995 servos. |
+
+---
+
+## 9. Clarifying the 4 Feedback Loops & Editable Diagrams
+
+In the physical system, **Computer Vision (`index.html`) acts upstream as the Commander/Reference**, driving `Raspberry Pi → I2C → PCA9685 → 5× MG995 Servos → Orthosis/Hand Plant`. **All feedback sensors lie downstream (after motor actuation)** and feed back upstream:
+
+| # | Feedback Loop | Measured Variable | Where It Goes & What It Does in Code |
+|---|---|---|---|
+| **1** | **Internal Servo Potentiometer Loop** | Motor horn shaft angle $\theta_m$ | Stays inside each **MG995 servo**; internal H-bridge error amplifier holds the PCA9685 PWM target ($500\text{–}2500\,\mu\text{s}$). *(Does not send a signal back to the Pi.)* |
+| **2** | **4× Digital Palm Touch Sensors** | Binary palm closure contact (`0`/`1`) on Index (`GPIO23`), Middle (`GPIO17`, disabled in config due to faulty sensor), Ring (`GPIO22`), Pinky (`GPIO27`) | Sent **from hand → Raspberry Pi GPIO**: freezes further closing (`target = current_angles[i]`) and resets `Index`/`Middle` PID; also forwarded at 20 Hz to Browser UI. |
+| **3** | **2× Analog Flex Sensors (Index `A1` & Middle `A0`)** | Real orthosis finger bend voltage $\to \theta_{\text{flex}}$ (`0°–180°`) | Digitized by **ADS1115 (I2C `0x48`) → Raspberry Pi `AdaptivePID`**: closes the outer PID control loop ($e = \theta_{\text{CV}} - \theta_{\text{flex}}$) adding $\pm 15^\circ$ trim; also forwarded at 20 Hz to Browser UI & CSV. |
+| **4** | **Computer Vision Slave Hand (`robot`)** | Visually observed orthosis finger angles $\theta_{\text{cv}}$ | Sent **from Orthosis Hand → Webcam → Browser (`index.html`)**: computes `poseError(lastCommand, smoothRobot)` (`ACCEPT_ERR = 12°`), displays `"Adjusting finger N"` / `"Orthosis matched pose"`, and logs `theta_cv` alongside `theta_ref` & `theta_flex` in CSV. *(Note: in the current code, `AdaptivePID` on the Pi uses **Flex sensor** feedback; `cv_orthosis` is used for **visual monitoring, CSV logging, and human-in-the-loop correction** rather than inside `AdaptivePID`.)* |
+
+### Editable Diagram Files
+- **Interactive Browser Diagram Editor:** `diagrams.html` (live at `https://rehab-orthosis-control.vercel.app/diagrams.html`) — drag blocks, double-click text, add arrows/blocks, switch between **Block Diagram** and **Flowchart**, and export **SVG** or **2× PNG**.
+- **Draw.io File:** `system_diagrams.drawio` — 2-page editable XML file ready for https://app.diagrams.net/ or VS Code Draw.io.
