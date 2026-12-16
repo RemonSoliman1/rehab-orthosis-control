@@ -103,7 +103,10 @@
     stroke-width: 3 !important;
     filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.45));
   }
-  .edge-group { cursor: pointer; }
+  .edge-group { cursor: move; }
+  .edge-label-pill { cursor: grab; }
+  .edge-label-pill:active { cursor: grabbing; }
+  .edge-handle { cursor: move; }
   .legend-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -124,6 +127,7 @@
   </div>
   <div class="btn-group">
     <button onclick="addBlock()">+ Add Block</button>
+    <button onclick="addTextNote()">+ Add Text</button>
     <button id="connectModeBtn" onclick="toggleConnectMode()">+ Connect Arrow</button>
     <button onclick="zoomBy(1.12)">Zoom +</button>
     <button onclick="zoomBy(0.89)">Zoom -</button>
@@ -136,7 +140,7 @@
     <button onclick="document.getElementById('importFile').click()">Load JSON</button>
     <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
   </div>
-  <span class="hint">Drag any block to move • Double-click to edit text</span>
+  <span class="hint">Drag blocks, arrows, handles, or arrow text freely • Double-click to edit</span>
 </header>
 
 <div class="workspace">
@@ -147,7 +151,7 @@
   <aside id="inspector">
     <h3>Element Inspector</h3>
     <div id="noSel" style="color:#64748b">
-      Click any block or arrow to edit its text, color, or shape. Drag blocks freely on the canvas—arrows stay attached automatically.
+      Click any block, floating text, arrow, or arrow label to edit it. Drag blocks, arrow lines, arrow endpoints, and label pills freely!
     </div>
     <div id="selPanel" style="display:none;flex-direction:column;gap:8px;">
       <div>
@@ -161,6 +165,7 @@
           <option value="diamond">Decision Diamond</option>
           <option value="para">I/O Parallelogram</option>
           <option value="pill">Start / End Pill</option>
+          <option value="text">Floating Text (No Box)</option>
         </select>
         <label style="margin-top:8px">Color Theme:</label>
         <div class="swatches" id="colorSwatches"></div>
@@ -171,6 +176,8 @@
           <option value="false">Solid (Forward / Hardware Signal)</option>
           <option value="true">Dashed (Feedback / Telemetry / GND)</option>
         </select>
+        <button style="margin-top:8px;width:100%" onclick="convertEdgeToFreeBend()">Convert to Free 2D Bend</button>
+        <button style="margin-top:4px;width:100%" onclick="resetSelectedEdgePosition()">Reset Arrow Route &amp; Label</button>
       </div>
       <button class="danger" onclick="deleteSelected()">Delete Selected</button>
     </div>
@@ -456,6 +463,51 @@ function addBlock() {
   render();
 }
 
+function addTextNote() {
+  const m = getModel();
+  const id = "t_" + Date.now();
+  m.nodes.push({
+    id, x: 160, y: 160, w: 190, h: 46, shape: "text",
+    fill: "#ffffff", stroke: "#2563eb", color: "#0f172a", bold: true,
+    label: "Floating Note\nDouble-click to edit"
+  });
+  selected = { type: "node", id };
+  syncInspector();
+  render();
+}
+
+function convertEdgeToFreeBend() {
+  if (!selected || selected.type !== "edge") return;
+  const m = getModel();
+  const e = m.edges.find(x => x.id === selected.id);
+  if (!e) return;
+  const fromN = m.nodes.find(n => n.id === e.from);
+  const toN = m.nodes.find(n => n.id === e.to);
+  if (fromN && toN) {
+    const res = makeEdgePath(e, fromN, toN);
+    e.ctrlX = res.handlePt.x;
+    e.ctrlY = res.handlePt.y;
+  }
+  delete e.viaX;
+  delete e.viaY;
+  render();
+}
+
+function resetSelectedEdgePosition() {
+  if (!selected || selected.type !== "edge") return;
+  const e = getModel().edges.find(x => x.id === selected.id);
+  if (!e) return;
+  delete e.ctrlX;
+  delete e.ctrlY;
+  delete e.labelX;
+  delete e.labelY;
+  delete e.srcSide;
+  delete e.srcT;
+  delete e.tgtSide;
+  delete e.tgtT;
+  render();
+}
+
 function deleteSelected() {
   if (!selected) return;
   const m = getModel();
@@ -525,7 +577,14 @@ function updateSelectedEdgeStyle() {
   if (e) { e.dashed = document.getElementById("editDashed").value === "true"; render(); }
 }
 
-function getAnchorPoint(node, targetNode) {
+function getAnchorPoint(node, targetNode, side, t) {
+  if (side) {
+    const ratio = Math.max(0.05, Math.min(0.95, t ?? 0.5));
+    if (side === "top")    return { x: node.x + node.w * ratio, y: node.y, dir: "up" };
+    if (side === "bottom") return { x: node.x + node.w * ratio, y: node.y + node.h, dir: "down" };
+    if (side === "left")   return { x: node.x, y: node.y + node.h * ratio, dir: "left" };
+    return { x: node.x + node.w, y: node.y + node.h * ratio, dir: "right" };
+  }
   const cx1 = node.x + node.w / 2, cy1 = node.y + node.h / 2;
   const cx2 = targetNode.x + targetNode.w / 2, cy2 = targetNode.y + targetNode.h / 2;
   const dx = cx2 - cx1, dy = cy2 - cy1;
@@ -535,36 +594,85 @@ function getAnchorPoint(node, targetNode) {
   return dy >= 0 ? { x: cx1, y: node.y + node.h, dir: "down" } : { x: cx1, y: node.y, dir: "up" };
 }
 
+function nearestBorderAnchor(node, px, py) {
+  const rx = Math.max(0.05, Math.min(0.95, (px - node.x) / node.w));
+  const ry = Math.max(0.05, Math.min(0.95, (py - node.y) / node.h));
+  const dists = [
+    { side: "top",    d: Math.abs(py - node.y),            t: rx },
+    { side: "bottom", d: Math.abs(py - (node.y + node.h)), t: rx },
+    { side: "left",   d: Math.abs(px - node.x),            t: ry },
+    { side: "right",  d: Math.abs(px - (node.x + node.w)), t: ry },
+  ];
+  dists.sort((a, b) => a.d - b.d);
+  return { side: dists[0].side, t: dists[0].t };
+}
+
 function makeEdgePath(e, fromN, toN) {
   const c1 = { x: fromN.x + fromN.w / 2, y: fromN.y + fromN.h / 2 };
   const c2 = { x: toN.x + toN.w / 2, y: toN.y + toN.h / 2 };
+  const hasManualSrc = e.srcSide !== undefined;
+  const hasManualTgt = e.tgtSide !== undefined;
+
+  if (e.ctrlX !== undefined && e.ctrlY !== undefined) {
+    const start = hasManualSrc ? getAnchorPoint(fromN, toN, e.srcSide, e.srcT) : getAnchorPoint(fromN, { x: e.ctrlX - 1, y: e.ctrlY - 1, w: 2, h: 2 });
+    const end   = hasManualTgt ? getAnchorPoint(toN, fromN, e.tgtSide, e.tgtT) : getAnchorPoint(toN, { x: e.ctrlX - 1, y: e.ctrlY - 1, w: 2, h: 2 });
+    const qx = 2 * e.ctrlX - 0.5 * (start.x + end.x);
+    const qy = 2 * e.ctrlY - 0.5 * (start.y + end.y);
+    const d = `M ${start.x} ${start.y} Q ${qx} ${qy} ${end.x} ${end.y}`;
+    return {
+      d, start, end,
+      handlePt: { x: e.ctrlX, y: e.ctrlY },
+      lx: e.labelX ?? e.ctrlX,
+      ly: e.labelY ?? e.ctrlY
+    };
+  }
 
   if (e.viaY !== undefined && e.viaX !== undefined) {
-    const start = { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
-    const end = { x: e.viaX < c2.x ? toN.x : toN.x + toN.w, y: c2.y };
+    const start = hasManualSrc ? getAnchorPoint(fromN, toN, e.srcSide, e.srcT) : { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
+    const end = hasManualTgt ? getAnchorPoint(toN, fromN, e.tgtSide, e.tgtT) : { x: e.viaX < c2.x ? toN.x : toN.x + toN.w, y: c2.y };
     const d = `M ${start.x} ${start.y} L ${start.x} ${e.viaY} L ${e.viaX} ${e.viaY} L ${e.viaX} ${end.y} L ${end.x} ${end.y}`;
-    return { d, lx: e.labelX ?? (start.x + e.viaX) / 2, ly: e.labelY ?? e.viaY };
+    return {
+      d, start, end,
+      handlePt: { x: e.viaX, y: e.viaY },
+      lx: e.labelX ?? (start.x + e.viaX) / 2,
+      ly: e.labelY ?? e.viaY
+    };
   }
   if (e.viaY !== undefined) {
-    const start = { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
-    const end = { x: c2.x, y: e.viaY < c2.y ? toN.y : toN.y + toN.h };
+    const start = hasManualSrc ? getAnchorPoint(fromN, toN, e.srcSide, e.srcT) : { x: c1.x, y: e.viaY < c1.y ? fromN.y : fromN.y + fromN.h };
+    const end = hasManualTgt ? getAnchorPoint(toN, fromN, e.tgtSide, e.tgtT) : { x: c2.x, y: e.viaY < c2.y ? toN.y : toN.y + toN.h };
     const d = `M ${start.x} ${start.y} L ${start.x} ${e.viaY} L ${end.x} ${e.viaY} L ${end.x} ${end.y}`;
-    return { d, lx: e.labelX ?? (start.x + end.x) / 2, ly: e.labelY ?? e.viaY };
+    return {
+      d, start, end,
+      handlePt: { x: (start.x + end.x) / 2, y: e.viaY },
+      lx: e.labelX ?? (start.x + end.x) / 2,
+      ly: e.labelY ?? e.viaY
+    };
   }
   if (e.viaX !== undefined) {
-    const start = { x: e.viaX > c1.x ? fromN.x + fromN.w : fromN.x, y: c1.y };
-    const end = { x: e.viaX > c2.x ? toN.x + toN.w : toN.x, y: c2.y };
+    const start = hasManualSrc ? getAnchorPoint(fromN, toN, e.srcSide, e.srcT) : { x: e.viaX > c1.x ? fromN.x + fromN.w : fromN.x, y: c1.y };
+    const end = hasManualTgt ? getAnchorPoint(toN, fromN, e.tgtSide, e.tgtT) : { x: e.viaX > c2.x ? toN.x + toN.w : toN.x, y: c2.y };
     const d = `M ${start.x} ${start.y} L ${e.viaX} ${start.y} L ${e.viaX} ${end.y} L ${end.x} ${end.y}`;
-    return { d, lx: e.labelX ?? e.viaX, ly: e.labelY ?? (start.y + end.y) / 2 };
+    return {
+      d, start, end,
+      handlePt: { x: e.viaX, y: (start.y + end.y) / 2 },
+      lx: e.labelX ?? e.viaX,
+      ly: e.labelY ?? (start.y + end.y) / 2
+    };
   }
 
-  const a = getAnchorPoint(fromN, toN);
-  const b = getAnchorPoint(toN, fromN);
+  const a = getAnchorPoint(fromN, toN, e.srcSide, e.srcT);
+  const b = getAnchorPoint(toN, fromN, e.tgtSide, e.tgtT);
   const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
   const d = (a.dir === "right" || a.dir === "left")
     ? `M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}`
     : `M ${a.x} ${a.y} C ${a.x} ${my}, ${b.x} ${my}, ${b.x} ${b.y}`;
-  return { d, lx: mx, ly: my };
+  return {
+    d, start: a, end: b,
+    handlePt: { x: mx, y: my },
+    lx: e.labelX ?? mx,
+    ly: e.labelY ?? my
+  };
 }
 
 function svgEl(tag, attrs = {}) {
@@ -594,34 +702,43 @@ function render() {
   });
   svg.appendChild(defs);
 
-  // Title
+  // Layer 1: Zone background boxes
+  const zoneBgLayer = svgEl("g");
+  const zoneTitleLayer = svgEl("g");
+  m.zones.forEach(z => {
+    zoneBgLayer.appendChild(svgEl("rect", { x: z.x, y: z.y, width: z.w, height: z.h, rx: 12, fill: z.fill, stroke: z.stroke, "stroke-width": 1.5 }));
+    // Zone titles go into zoneTitleLayer (rendered ABOVE arrow paths so no arrow crosses text!)
+    const pillW = z.label.length * 7.1 + 14;
+    zoneTitleLayer.appendChild(svgEl("rect", { x: z.x + 8, y: z.y + 6, width: Math.min(z.w - 16, pillW), height: 22, rx: 5, fill: z.fill }));
+    const zl = svgEl("text", { x: z.x + 14, y: z.y + 22, "font-size": "13", "font-weight": "700", fill: z.color });
+    zl.textContent = z.label;
+    zoneTitleLayer.appendChild(zl);
+  });
+  svg.appendChild(zoneBgLayer);
+
+  // Main Title goes above arrows too
   const titleText = activeTab === "block"
     ? "Orthotic Rehabilitation Hand — Realistic Hardware & Closed-Loop Control Block Diagram"
     : "Orthotic Rehabilitation Hand — Complete Browser CV & Raspberry Pi Adaptive PID Flowchart";
   const tEl = svgEl("text", { x: m.width / 2, y: 34, "text-anchor": "middle", "font-size": "18", "font-weight": "700", fill: "#0f172a" });
   tEl.textContent = titleText;
-  svg.appendChild(tEl);
+  zoneTitleLayer.appendChild(tEl);
 
-  // Zones
-  m.zones.forEach(z => {
-    const g = svgEl("g");
-    g.appendChild(svgEl("rect", { x: z.x, y: z.y, width: z.w, height: z.h, rx: 12, fill: z.fill, stroke: z.stroke, "stroke-width": 1.5 }));
-    const zl = svgEl("text", { x: z.x + 14, y: z.y + 22, "font-size": "13", "font-weight": "700", fill: z.color });
-    zl.textContent = z.label;
-    g.appendChild(zl);
-    svg.appendChild(g);
-  });
-
-  // Edges (paths first, labels collected to render on top of nodes so pills never clip!)
+  // Layer 2 (Edge Paths) -> Layer 3 (Nodes) -> Layer 4 (Zone Titles) -> Layer 5 (Edge Label Pills) -> Layer 6 (Floating Text) -> Layer 7 (Handles)
+  const edgePathLayer = svgEl("g");
+  const nodeLayer = svgEl("g");
   const labelLayer = svgEl("g");
+  const floatingTextLayer = svgEl("g");
+  const handleLayer = svgEl("g", { class: "handle-layer" });
+
   m.edges.forEach(e => {
     const fromN = m.nodes.find(n => n.id === e.from);
     const toN = m.nodes.find(n => n.id === e.to);
     if (!fromN || !toN) return;
-    const { d, lx, ly } = makeEdgePath(e, fromN, toN);
+    const { d, lx, ly, start, end, handlePt } = makeEdgePath(e, fromN, toN);
     const g = svgEl("g", { class: "edge-group" });
     const isSel = selected && selected.type === "edge" && selected.id === e.id;
-    g.appendChild(svgEl("path", { d, fill: "none", stroke: "transparent", "stroke-width": 14 }));
+    g.appendChild(svgEl("path", { d, fill: "none", stroke: "transparent", "stroke-width": 16 }));
     const pathAttrs = {
       d, fill: "none", stroke: e.color, "stroke-width": isSel ? 3.5 : 2.2,
       "marker-end": `url(#arr_${e.color.replace("#", "")})`
@@ -632,6 +749,12 @@ function render() {
       ev.stopPropagation();
       selected = { type: "edge", id: e.id };
       syncInspector();
+      const pt = getSvgPoint(ev);
+      if (e.viaX === undefined && e.viaY === undefined && e.ctrlX === undefined) {
+        e.ctrlX = handlePt.x;
+        e.ctrlY = handlePt.y;
+      }
+      dragState = { kind: "edgeBend", edge: e, offX: pt.x - (e.ctrlX ?? e.viaX ?? handlePt.x), offY: pt.y - (e.ctrlY ?? e.viaY ?? handlePt.y) };
       render();
     });
     g.addEventListener("dblclick", ev => {
@@ -640,10 +763,10 @@ function render() {
       syncInspector();
       document.getElementById("editLabel").focus();
     });
-    svg.appendChild(g);
+    edgePathLayer.appendChild(g);
 
     if (e.label) {
-      const lg = svgEl("g", { class: "edge-group" });
+      const lg = svgEl("g", { class: "edge-label-pill" });
       const lines = e.label.split("\n");
       const bw = Math.max(...lines.map(l => l.length)) * 6.4 + 12;
       const bh = lines.length * 14 + 6;
@@ -657,6 +780,10 @@ function render() {
         ev.stopPropagation();
         selected = { type: "edge", id: e.id };
         syncInspector();
+        const pt = getSvgPoint(ev);
+        if (e.labelX === undefined) e.labelX = lx;
+        if (e.labelY === undefined) e.labelY = ly;
+        dragState = { kind: "edgeLabel", edge: e, offX: pt.x - e.labelX, offY: pt.y - e.labelY };
         render();
       });
       lg.addEventListener("dblclick", ev => {
@@ -667,25 +794,56 @@ function render() {
       });
       labelLayer.appendChild(lg);
     }
+
+    if (isSel) {
+      // Draggable Start Anchor (green), Bend Handle (blue), End Anchor (red)
+      const hStart = svgEl("circle", { cx: start.x, cy: start.y, r: 6, fill: "#10b981", stroke: "#fff", "stroke-width": 2, class: "edge-handle" });
+      hStart.addEventListener("mousedown", ev => {
+        ev.stopPropagation();
+        dragState = { kind: "edgeStart", edge: e, node: fromN };
+      });
+      const hMid = svgEl("circle", { cx: handlePt.x, cy: handlePt.y, r: 7, fill: "#2563eb", stroke: "#fff", "stroke-width": 2, class: "edge-handle" });
+      hMid.addEventListener("mousedown", ev => {
+        ev.stopPropagation();
+        const pt = getSvgPoint(ev);
+        if (e.viaX === undefined && e.viaY === undefined && e.ctrlX === undefined) {
+          e.ctrlX = handlePt.x;
+          e.ctrlY = handlePt.y;
+        }
+        dragState = { kind: "edgeBend", edge: e, offX: pt.x - (e.ctrlX ?? e.viaX ?? handlePt.x), offY: pt.y - (e.ctrlY ?? e.viaY ?? handlePt.y) };
+      });
+      const hEnd = svgEl("circle", { cx: end.x, cy: end.y, r: 6, fill: "#ef4444", stroke: "#fff", "stroke-width": 2, class: "edge-handle" });
+      hEnd.addEventListener("mousedown", ev => {
+        ev.stopPropagation();
+        dragState = { kind: "edgeEnd", edge: e, node: toN };
+      });
+      handleLayer.appendChild(hStart);
+      handleLayer.appendChild(hMid);
+      handleLayer.appendChild(hEnd);
+    }
   });
 
-  // Nodes
+  // Nodes (blocks go to nodeLayer; floating text notes go to floatingTextLayer on top!)
   m.nodes.forEach(n => {
     const isSel = selected && selected.type === "node" && selected.id === n.id;
     const g = svgEl("g", { class: "node-group" + (isSel ? " node-selected" : "") });
-    let shapeEl;
-    if (n.shape === "diamond") {
+    if (n.shape === "text") {
+      if (isSel) {
+        g.appendChild(svgEl("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 6, fill: "rgba(255,255,255,0.85)", stroke: "#2563eb", "stroke-dasharray": "4,3", "stroke-width": 1.5 }));
+      } else {
+        g.appendChild(svgEl("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 6, fill: "rgba(255,255,255,0.72)", stroke: "none" }));
+      }
+    } else if (n.shape === "diamond") {
       const pts = `${n.x + n.w/2},${n.y} ${n.x + n.w},${n.y + n.h/2} ${n.x + n.w/2},${n.y + n.h} ${n.x},${n.y + n.h/2}`;
-      shapeEl = svgEl("polygon", { points: pts, fill: n.fill, stroke: n.stroke, "stroke-width": 2 });
+      g.appendChild(svgEl("polygon", { points: pts, fill: n.fill, stroke: n.stroke, "stroke-width": 2 }));
     } else if (n.shape === "para") {
       const off = 18;
       const pts = `${n.x + off},${n.y} ${n.x + n.w},${n.y} ${n.x + n.w - off},${n.y + n.h} ${n.x},${n.y + n.h}`;
-      shapeEl = svgEl("polygon", { points: pts, fill: n.fill, stroke: n.stroke, "stroke-width": 2 });
+      g.appendChild(svgEl("polygon", { points: pts, fill: n.fill, stroke: n.stroke, "stroke-width": 2 }));
     } else {
       const rx = n.shape === "pill" ? n.h / 2 : 8;
-      shapeEl = svgEl("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx, fill: n.fill, stroke: n.stroke, "stroke-width": 2 });
+      g.appendChild(svgEl("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx, fill: n.fill, stroke: n.stroke, "stroke-width": 2 }));
     }
-    g.appendChild(shapeEl);
 
     const lines = n.label.split("\n");
     const lineH = 15;
@@ -717,7 +875,7 @@ function render() {
       selected = { type: "node", id: n.id };
       syncInspector();
       const pt = getSvgPoint(ev);
-      dragState = { node: n, offX: pt.x - n.x, offY: pt.y - n.y };
+      dragState = { kind: "node", node: n, offX: pt.x - n.x, offY: pt.y - n.y };
       render();
     });
 
@@ -728,9 +886,17 @@ function render() {
       document.getElementById("editLabel").focus();
     });
 
-    svg.appendChild(g);
+    if (n.shape === "text") floatingTextLayer.appendChild(g);
+    else nodeLayer.appendChild(g);
   });
+
+  // Append layers strictly in front-over-arrows paint order
+  svg.appendChild(edgePathLayer);
+  svg.appendChild(nodeLayer);
+  svg.appendChild(zoneTitleLayer);
   svg.appendChild(labelLayer);
+  svg.appendChild(floatingTextLayer);
+  svg.appendChild(handleLayer);
 }
 
 function getSvgPoint(ev) {
@@ -741,8 +907,37 @@ function getSvgPoint(ev) {
 window.addEventListener("mousemove", ev => {
   if (!dragState) return;
   const pt = getSvgPoint(ev);
-  dragState.node.x = Math.round((pt.x - dragState.offX) / 5) * 5;
-  dragState.node.y = Math.round((pt.y - dragState.offY) / 5) * 5;
+  const snap = v => Math.round(v / 5) * 5;
+  if (dragState.kind === "node") {
+    dragState.node.x = snap(pt.x - dragState.offX);
+    dragState.node.y = snap(pt.y - dragState.offY);
+  } else if (dragState.kind === "edgeLabel") {
+    dragState.edge.labelX = snap(pt.x - dragState.offX);
+    dragState.edge.labelY = snap(pt.y - dragState.offY);
+  } else if (dragState.kind === "edgeBend") {
+    const e = dragState.edge;
+    const nx = snap(pt.x - dragState.offX);
+    const ny = snap(pt.y - dragState.offY);
+    if (e.viaX !== undefined && e.viaY !== undefined) {
+      e.viaX = nx;
+      e.viaY = ny;
+    } else if (e.viaX !== undefined) {
+      e.viaX = nx;
+    } else if (e.viaY !== undefined) {
+      e.viaY = ny;
+    } else {
+      e.ctrlX = nx;
+      e.ctrlY = ny;
+    }
+  } else if (dragState.kind === "edgeStart") {
+    const a = nearestBorderAnchor(dragState.node, pt.x, pt.y);
+    dragState.edge.srcSide = a.side;
+    dragState.edge.srcT = a.t;
+  } else if (dragState.kind === "edgeEnd") {
+    const a = nearestBorderAnchor(dragState.node, pt.x, pt.y);
+    dragState.edge.tgtSide = a.side;
+    dragState.edge.tgtT = a.t;
+  }
   render();
 });
 
@@ -752,6 +947,7 @@ svg.addEventListener("mousedown", () => { selected = null; syncInspector(); rend
 function exportSVG() {
   const clone = svg.cloneNode(true);
   clone.querySelectorAll(".node-selected").forEach(el => el.classList.remove("node-selected"));
+  clone.querySelectorAll(".handle-layer").forEach(el => el.remove());
   const xml = new XMLSerializer().serializeToString(clone);
   const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
   triggerDownload(URL.createObjectURL(blob), `rehab_${activeTab}_diagram.svg`);
@@ -760,6 +956,8 @@ function exportSVG() {
 function exportPNG() {
   const m = getModel();
   const clone = svg.cloneNode(true);
+  clone.querySelectorAll(".node-selected").forEach(el => el.classList.remove("node-selected"));
+  clone.querySelectorAll(".handle-layer").forEach(el => el.remove());
   clone.setAttribute("width", m.width);
   clone.setAttribute("height", m.height);
   const xml = new XMLSerializer().serializeToString(clone);
