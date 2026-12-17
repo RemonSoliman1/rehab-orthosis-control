@@ -284,7 +284,7 @@ function connectWS(){
         hwFlex = msg.flex;   // [thumb_deg, index_deg]
         hwTouch = msg.touch; // [idx, mid, ring, pinky] (0 or 1)
 
-        flexAnglesEl.innerText = `Flex (T, I): ${hwFlex[0]}°, ${hwFlex[1]}°`;
+        flexAnglesEl.innerText = `Flex (T, I): ${hwFlex[1]}°, ${hwFlex[2]}°`;
         for(let i = 0; i < 4; i++){
           const el = document.getElementById("t" + i);
           if(hwTouch[i]) el.classList.add("active");
